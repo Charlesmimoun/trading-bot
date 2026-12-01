@@ -1,0 +1,5 @@
+# Les clés ne vont JAMAIS sur GitHub (elles sont dans les secrets du dépôt).
+.env
+__pycache__/
+paper_state.json
+.DS_Store

@@ -1,0 +1,61 @@
+# Le bot tourne tout seul sur les serveurs de GitHub (gratuit), même Mac éteint.
+#
+# Toutes les 30 minutes pendant la séance de New York (lundi-vendredi) :
+#   1. check_stops.py : règles de sortie des paris (ex. TTWO après le 15 janvier) ;
+#   2. run_paper.py --auto : rééquilibrage, seulement le dernier jour de bourse
+#      du mois, dans les 90 dernières minutes, une seule fois.
+# Les journaux (logs/) et rapports (reports/) sont ensuite enregistrés dans le dépôt.
+#
+# Les clés Alpaca PAPER sont des « secrets » GitHub (Settings > Secrets and
+# variables > Actions) : elles ne sont jamais écrites dans le code.
+name: Bot de trading (paper)
+
+on:
+  schedule:
+    - cron: "*/30 13-20 * * 1-5"   # heures UTC : couvre la séance été comme hiver
+  workflow_dispatch:                 # bouton « Run workflow » pour un lancement manuel
+
+permissions:
+  contents: write   # pour enregistrer logs/ et reports/ dans le dépôt
+
+concurrency:
+  group: bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: pip install pandas numpy alpaca-py
+
+      - name: Règles de sortie des paris
+        continue-on-error: true   # une erreur ici ne doit pas bloquer le rééquilibrage
+        run: python check_stops.py --execute
+
+      - name: Rééquilibrage mensuel (si c'est le moment)
+        run: python run_paper.py --broker alpaca --auto
+
+      - name: Enregistrer les journaux et rapports
+        run: |
+          git config user.name "trading-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add logs reports 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau."
+          else
+            git commit -m "Bot : journal du $(date -u +%Y-%m-%d)"
+            git pull --rebase
+            git push
+          fi

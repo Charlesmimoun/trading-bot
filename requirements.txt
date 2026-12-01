@@ -1,0 +1,5 @@
+pandas>=2.0
+numpy>=1.24
+matplotlib>=3.7
+alpaca-py>=0.30   # seulement pour le mode Alpaca
+yfinance>=0.2     # seulement pour update_data.py
