@@ -30,24 +30,40 @@ jobs:
       ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
       ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
     steps:
+      - name: Vérifier que les clés Alpaca sont configurées
+        id: keys
+        run: |
+          if [ -z "$ALPACA_API_KEY" ] || [ -z "$ALPACA_SECRET_KEY" ]; then
+            echo "Clés Alpaca absentes des secrets du dépôt : rien à faire."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.keys.outputs.ok == 'true'
 
       - uses: actions/setup-python@v5
+        if: steps.keys.outputs.ok == 'true'
         with:
           python-version: "3.13"
           cache: pip
 
       - name: Installer les dépendances
+        if: steps.keys.outputs.ok == 'true'
         run: pip install pandas numpy alpaca-py
 
       - name: Règles de sortie des paris
+        if: steps.keys.outputs.ok == 'true'
         continue-on-error: true   # une erreur ici ne doit pas bloquer le rééquilibrage
         run: python check_stops.py --execute
 
       - name: Rééquilibrage mensuel (si c'est le moment)
+        if: steps.keys.outputs.ok == 'true'
         run: python run_paper.py --broker alpaca --auto
 
       - name: Enregistrer les journaux et rapports
+        if: steps.keys.outputs.ok == 'true'
         run: |
           git config user.name "trading-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
